@@ -30,6 +30,8 @@ Você pode rodar os cenários de teste presentes na pasta `exemplos/` usando o r
 - **`cenario3.txt`:** Progressão de cargas na mesma semana — múltiplos treinos de "Push" registrando aumento de carga no Supino Inclinado com halteres e verificação do histórico e ordenação das cargas.
 - **`cenario4.txt`:** Teste de robustez e tratamento de erros — tenta cadastrar exercício repetido, buscar exercício inexistente, digita texto ("abc", "xyz") e números negativos onde o programa exige números válidos, verificando a recuperação do buffer.
 - **`cenario5.txt`:** Semana completa de treinos ("Pull") — configuração de rotina para segunda, quarta e sexta com múltiplos exercícios, volume de séries, filtros de histórico por dia específico e recordes pessoais.
+- **`cenario6_entradas_invalidas.txt`:** Teste de entradas inválidas com exceções — digita textos (`abc`, `12abc`, `15kg`, `dez`), números negativos, caractere `;` no nome do exercício, cadastro duplicado e opção inválida no histórico, garantindo que o programa trata tudo sem encerrar.
+- **`cenario7_sem_arquivo.txt`:** Execução sem arquivo de dados (`dados.txt`) — verifica que o sistema inicia vazio, trata consultas sem registros, cadastra dados novos e salva no arquivo ao sair.
 
 ---
 
@@ -79,3 +81,19 @@ O desenvolvimento do FitControl com auxílio da IA foi conduzido de forma modula
 5. **Etapa 4 - Interface em Linha de Comando (`Interface`):**
    - Implementação da classe `Interface` centralizando toda a interação em texto, menus e validação de falhas de buffer (`cin.clear()` e `cin.ignore()`).
    - Simulação completa do fluxo do programa para confirmar o funcionamento ponta a ponta.
+
+---
+
+## Evolução
+
+### Arquivo
+- O que pedi à IA: Pedi para criar uma classe própria (`Arquivo`) responsável por salvar os dados ao sair e carregar ao iniciar a partir de `dados.txt`, usando um registro por linha separado por `;` e guardando apenas o nome do exercício nas séries (sem duplicar o grupo muscular), além de colocar `dados.txt` no `.gitignore`.
+- O que encontrei ao ler o código (ela fez o que eu pedi? algo veio diferente?): Ela criou `include/Arquivo.hpp` e `src/Arquivo.cpp` separados das outras classes, com os métodos `salvar` e `carregar`, usando prefixos (`EXERCICIO`, `ROTINA`, `TREINO`, `SERIE`) separados por `;`. Quando `dados.txt` não existe, `carregar` lança `std::runtime_error` e a `Interface` captura o aviso para iniciar o sistema vazio. Conferi também que nas linhas `SERIE` só o nome do exercício é gravado e na leitura ele é buscado de volta no catálogo.
+
+### Exceções
+- O que pedi à IA: Pedi para substituir retornos `bool` e validações silenciosas nas classes de negócio por exceções (`std::invalid_argument` e `std::runtime_error`), mantendo os `try`/`catch (const std::exception& e)` apenas na `Interface`, e usando `std::stoi`/`std::stod` para que texto onde se espera número nunca derrube o programa.
+- O que encontrei ao ler o código (onde lança, onde trata, o que o usuário vê): As classes `GerenciadorTreino` (`cadastrarExercicio`, `buscarExercicio`, `configurarRotina`), `Exercicio`, `TreinoDia`, `Serie` e `Arquivo` lançam `std::invalid_argument` ou `std::runtime_error`. Todos os blocos `try`/`catch` ficaram em `Interface.cpp` (nos menus, no carregamento/salvamento de arquivo e em `lerInteiro`/`lerDouble`), mostrando mensagens claras com `e.what()` ou pedindo a entrada novamente sem encerrar o programa.
+
+### Revisão
+- O que a IA apontou, e os dois problemas que corrigi: Na revisão, foram apontados problemas como: (1) entradas mistas como `12abc` sendo aceitas parcialmente por `std::cin >> valor` e loop infinito em caso de `EOF` (fim da entrada) em `Interface.cpp`; (2) opção inválida no `menuConsultarHistorico` caindo no `else` como se fosse filtro por dia; e (3) risco de quebrar o formato do arquivo caso o usuário digitasse `;` em nomes de exercícios ou rotinas. Corrigi a leitura numérica com `std::getline` + `std::stoi`/`std::stod` verificando `pos == linha.size()` e tratando `EOF`, validei explicitamente as opções `1` e `2` em `menuConsultarHistorico` e passei a rejeitar `;` nos construtores e na configuração de rotina.
+- Um problema que a IA apontou e eu não corrigi, e por quê (ou, se ela só acertou, uma coisa que ela errou): A revisão sugeriu também impedir que `menuRegistrarTreino` ficasse repetindo a pergunta quando o usuário digita um exercício inexistente (com `--i; continue;`), voltando direto ao menu. Preferi manter o comportamento de pedir o exercício novamente para não quebrar o fluxo já esperado nos cenários de teste anteriores (como o `cenario4.txt`).

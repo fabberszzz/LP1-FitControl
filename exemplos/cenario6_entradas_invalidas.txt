@@ -1,0 +1,36 @@
+abc
+12abc
+0
+1
+Supino;Invalido
+Peito
+1
+Supino Reto
+Peito
+1
+Supino Reto
+Peito
+2
+quinta
+Upper
+3
+quinta
+texto
+0
+1
+ExercicioInexistente
+Supino Reto
+xyz
+1
+abc
+15kg
+-5
+40
+dez
+0
+10
+4
+99
+4
+1
+6
