@@ -1,20 +1,25 @@
 #include "GerenciadorTreino.hpp"
+#include <stdexcept>
 
 GerenciadorTreino::GerenciadorTreino() {}
 
-bool GerenciadorTreino::cadastrarExercicio(const Exercicio& ex) {
+void GerenciadorTreino::cadastrarExercicio(const Exercicio& ex) {
     std::pair<std::set<Exercicio>::iterator, bool> resultado = catalogo.insert(ex);
-    return resultado.second;
+    if (!resultado.second) {
+        throw std::invalid_argument("Ja existe um exercicio cadastrado com este nome.");
+    }
 }
 
-bool GerenciadorTreino::buscarExercicio(const std::string& nome, Exercicio& encontrado) const {
-    Exercicio chave(nome, "");
-    std::set<Exercicio>::const_iterator it = catalogo.find(chave);
-    if (it != catalogo.end()) {
-        encontrado = *it;
-        return true;
+Exercicio GerenciadorTreino::buscarExercicio(const std::string& nome) const {
+    if (nome.empty() || nome.find(';') != std::string::npos) {
+        throw std::invalid_argument("Exercicio nao encontrado no catalogo.");
     }
-    return false;
+    Exercicio chave(nome, "_");
+    std::set<Exercicio>::const_iterator it = catalogo.find(chave);
+    if (it == catalogo.end()) {
+        throw std::invalid_argument("Exercicio nao encontrado no catalogo.");
+    }
+    return *it;
 }
 
 const std::set<Exercicio>& GerenciadorTreino::getCatalogo() const {
@@ -22,6 +27,12 @@ const std::set<Exercicio>& GerenciadorTreino::getCatalogo() const {
 }
 
 void GerenciadorTreino::configurarRotina(const std::string& dia, const std::string& divisao) {
+    if (dia.empty() || divisao.empty()) {
+        throw std::invalid_argument("Dia da semana e divisao de treino nao podem ser vazios.");
+    }
+    if (dia.find(';') != std::string::npos || divisao.find(';') != std::string::npos) {
+        throw std::invalid_argument("Dia da semana e divisao de treino nao podem conter ';'.");
+    }
     rotinaSemanal[dia] = divisao;
 }
 

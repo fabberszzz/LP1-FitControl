@@ -1,45 +1,62 @@
 #include "Interface.hpp"
 #include <iostream>
-#include <limits>
 #include <algorithm>
+#include <stdexcept>
+#include <string>
 
-Interface::Interface(GerenciadorTreino& gerenciador)
-    : gerenciador(gerenciador) {}
+Interface::Interface(GerenciadorTreino& gerenciador, Arquivo& arquivo)
+    : gerenciador(gerenciador), arquivo(arquivo) {}
 
 int Interface::lerInteiro(const std::string& mensagem, int minValor) {
-    int valor;
     while (true) {
         std::cout << mensagem;
-        if (std::cin >> valor) {
-            if (minValor == -1 || valor >= minValor) {
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                return valor;
-            } else {
-                std::cout << "Erro: o valor deve ser maior ou igual a " << minValor << ".\n";
+        std::string linha;
+        if (!std::getline(std::cin, linha)) {
+            throw std::runtime_error("Fim da entrada.");
+        }
+        if (!linha.empty() && linha[linha.size() - 1] == '\r') {
+            linha.erase(linha.size() - 1);
+        }
+
+        try {
+            size_t pos = 0;
+            int valor = std::stoi(linha, &pos);
+            if (pos != linha.size()) {
+                throw std::invalid_argument("Caracteres extras apos o numero.");
             }
-        } else {
+            if (minValor == -1 || valor >= minValor) {
+                return valor;
+            }
+            std::cout << "Erro: o valor deve ser maior ou igual a " << minValor << ".\n";
+        } catch (const std::exception&) {
             std::cout << "Entrada invalida! Digite um numero inteiro valido.\n";
-            std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         }
     }
 }
 
 double Interface::lerDouble(const std::string& mensagem, double minValor) {
-    double valor;
     while (true) {
         std::cout << mensagem;
-        if (std::cin >> valor) {
-            if (valor >= minValor) {
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                return valor;
-            } else {
-                std::cout << "Erro: a carga deve ser maior ou igual a " << minValor << ".\n";
+        std::string linha;
+        if (!std::getline(std::cin, linha)) {
+            throw std::runtime_error("Fim da entrada.");
+        }
+        if (!linha.empty() && linha[linha.size() - 1] == '\r') {
+            linha.erase(linha.size() - 1);
+        }
+
+        try {
+            size_t pos = 0;
+            double valor = std::stod(linha, &pos);
+            if (pos != linha.size()) {
+                throw std::invalid_argument("Caracteres extras apos o numero.");
             }
-        } else {
+            if (valor >= minValor) {
+                return valor;
+            }
+            std::cout << "Erro: a carga deve ser maior ou igual a " << minValor << ".\n";
+        } catch (const std::exception&) {
             std::cout << "Entrada invalida! Digite um numero valido.\n";
-            std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         }
     }
 }
@@ -48,7 +65,12 @@ std::string Interface::lerLinha(const std::string& mensagem) {
     std::string entrada;
     while (true) {
         std::cout << mensagem;
-        std::getline(std::cin, entrada);
+        if (!std::getline(std::cin, entrada)) {
+            throw std::runtime_error("Fim da entrada.");
+        }
+        if (!entrada.empty() && entrada[entrada.size() - 1] == '\r') {
+            entrada.erase(entrada.size() - 1);
+        }
         if (!entrada.empty()) {
             return entrada;
         }
@@ -60,11 +82,12 @@ void Interface::menuCadastrarExercicio() {
     std::string nome = lerLinha("Digite o nome do exercicio: ");
     std::string grupo = lerLinha("Digite o grupo muscular: ");
 
-    Exercicio novoEx(nome, grupo);
-    if (gerenciador.cadastrarExercicio(novoEx)) {
+    try {
+        Exercicio novoEx(nome, grupo);
+        gerenciador.cadastrarExercicio(novoEx);
         std::cout << "Exercicio cadastrado com sucesso!\n";
-    } else {
-        std::cout << "Erro: Ja existe um exercicio cadastrado com este nome.\n";
+    } catch (const std::exception& e) {
+        std::cout << "Erro: " << e.what() << "\n";
     }
 }
 
@@ -73,8 +96,12 @@ void Interface::menuConfigurarRotina() {
     std::string dia = lerLinha("Digite o dia da semana (ex: segunda, terca): ");
     std::string divisao = lerLinha("Digite o nome da divisao de treino (ex: Push, Pull, Legs): ");
 
-    gerenciador.configurarRotina(dia, divisao);
-    std::cout << "Rotina para " << dia << " configurada como " << divisao << " com sucesso!\n";
+    try {
+        gerenciador.configurarRotina(dia, divisao);
+        std::cout << "Rotina para " << dia << " configurada como " << divisao << " com sucesso!\n";
+    } catch (const std::exception& e) {
+        std::cout << "Erro: " << e.what() << "\n";
+    }
 }
 
 void Interface::menuRegistrarTreino() {
@@ -94,35 +121,41 @@ void Interface::menuRegistrarTreino() {
         std::cout << "Treino selecionado: " << divisao << "\n";
     }
 
-    TreinoDia treino(dia, divisao);
+    try {
+        TreinoDia treino(dia, divisao);
 
-    int qtdExercicios = lerInteiro("Quantos exercicios deseja registrar? ", 1);
+        int qtdExercicios = lerInteiro("Quantos exercicios deseja registrar? ", 1);
 
-    for (int i = 0; i < qtdExercicios; ++i) {
-        std::cout << "\nExercicio #" << (i + 1) << ":\n";
-        std::string nomeEx = lerLinha("Digite o exercicio: ");
+        for (int i = 0; i < qtdExercicios; ++i) {
+            std::cout << "\nExercicio #" << (i + 1) << ":\n";
+            std::string nomeEx = lerLinha("Digite o exercicio: ");
 
-        Exercicio exercicio("", "");
-        if (!gerenciador.buscarExercicio(nomeEx, exercicio)) {
-            std::cout << "Exercicio nao encontrado no catalogo!\n";
-            --i;
-            continue;
+            Exercicio exercicio("temp", "temp");
+            try {
+                exercicio = gerenciador.buscarExercicio(nomeEx);
+            } catch (const std::exception& e) {
+                std::cout << "Erro: " << e.what() << "\n";
+                --i;
+                continue;
+            }
+
+            RegistroExercicio reg(exercicio);
+            int qtdSeries = lerInteiro("Quantidade de series: ", 1);
+
+            for (int s = 1; s <= qtdSeries; ++s) {
+                double carga = lerDouble("Serie " + std::to_string(s) + " - Carga (kg): ", 0.0);
+                int reps = lerInteiro("Serie " + std::to_string(s) + " - Repeticoes: ", 1);
+                reg.adicionarSerie(Serie(s, carga, reps));
+            }
+
+            treino.adicionarRegistro(reg);
         }
 
-        RegistroExercicio reg(exercicio);
-        int qtdSeries = lerInteiro("Quantidade de series: ", 1);
-
-        for (int s = 1; s <= qtdSeries; ++s) {
-            double carga = lerDouble("Serie " + std::to_string(s) + " - Carga (kg): ", 0.0);
-            int reps = lerInteiro("Serie " + std::to_string(s) + " - Repeticoes: ", 1);
-            reg.adicionarSerie(Serie(s, carga, reps));
-        }
-
-        treino.adicionarRegistro(reg);
+        gerenciador.registrarTreino(treino);
+        std::cout << "\nTreino registrado com sucesso!\n";
+    } catch (const std::exception& e) {
+        std::cout << "Erro ao registrar treino: " << e.what() << "\n";
     }
-
-    gerenciador.registrarTreino(treino);
-    std::cout << "\nTreino registrado com sucesso!\n";
 }
 
 void Interface::menuConsultarHistorico() {
@@ -139,13 +172,16 @@ void Interface::menuConsultarHistorico() {
     std::vector<TreinoDia> treinos;
     if (op == 1) {
         treinos = gerenciador.getHistorico();
-    } else {
+    } else if (op == 2) {
         std::string dia = lerLinha("Digite o dia da semana: ");
         treinos = gerenciador.buscarHistoricoPorDia(dia);
         if (treinos.empty()) {
             std::cout << "Nenhum treino encontrado para o dia: " << dia << "\n";
             return;
         }
+    } else {
+        std::cout << "Opcao invalida! Escolha 1 ou 2.\n";
+        return;
     }
 
     for (size_t t = 0; t < treinos.size(); ++t) {
@@ -174,9 +210,11 @@ void Interface::menuVerEvolucao() {
     }
 
     std::string nomeEx = lerLinha("Digite o nome do exercicio para consultar: ");
-    Exercicio ex("", "");
-    if (!gerenciador.buscarExercicio(nomeEx, ex)) {
-        std::cout << "Exercicio nao encontrado no catalogo!\n";
+    Exercicio ex("temp", "temp");
+    try {
+        ex = gerenciador.buscarExercicio(nomeEx);
+    } catch (const std::exception& e) {
+        std::cout << "Erro: " << e.what() << "\n";
         return;
     }
 
@@ -207,39 +245,56 @@ void Interface::menuVerEvolucao() {
 }
 
 void Interface::executar() {
-    while (true) {
-        std::cout << "\n=== MENU FITCONTROL ===\n";
-        std::cout << "1. Cadastrar Exercicio\n";
-        std::cout << "2. Configurar Rotina Semanal\n";
-        std::cout << "3. Registrar Treino do Dia\n";
-        std::cout << "4. Consultar Historico\n";
-        std::cout << "5. Ver Evolucao / Carga Maxima\n";
-        std::cout << "6. Sair\n";
+    try {
+        arquivo.carregar(gerenciador);
+        std::cout << "Dados carregados com sucesso.\n";
+    } catch (const std::exception& e) {
+        std::cout << "Aviso: " << e.what() << " Iniciando sistema vazio.\n";
+    }
 
-        int opcao = lerInteiro("Escolha uma opcao: ", 1);
+    try {
+        while (true) {
+            std::cout << "\n=== MENU FITCONTROL ===\n";
+            std::cout << "1. Cadastrar Exercicio\n";
+            std::cout << "2. Configurar Rotina Semanal\n";
+            std::cout << "3. Registrar Treino do Dia\n";
+            std::cout << "4. Consultar Historico\n";
+            std::cout << "5. Ver Evolucao / Carga Maxima\n";
+            std::cout << "6. Sair\n";
 
-        switch (opcao) {
-            case 1:
-                menuCadastrarExercicio();
-                break;
-            case 2:
-                menuConfigurarRotina();
-                break;
-            case 3:
-                menuRegistrarTreino();
-                break;
-            case 4:
-                menuConsultarHistorico();
-                break;
-            case 5:
-                menuVerEvolucao();
-                break;
-            case 6:
-                std::cout << "Saindo do FitControl. Bons treinos!\n";
-                return;
-            default:
-                std::cout << "Opcao invalida! Tente novamente.\n";
-                break;
+            int opcao = lerInteiro("Escolha uma opcao: ", 1);
+
+            switch (opcao) {
+                case 1:
+                    menuCadastrarExercicio();
+                    break;
+                case 2:
+                    menuConfigurarRotina();
+                    break;
+                case 3:
+                    menuRegistrarTreino();
+                    break;
+                case 4:
+                    menuConsultarHistorico();
+                    break;
+                case 5:
+                    menuVerEvolucao();
+                    break;
+                case 6:
+                    try {
+                        arquivo.salvar(gerenciador);
+                        std::cout << "Dados salvos com sucesso.\n";
+                    } catch (const std::exception& e) {
+                        std::cout << "Erro ao salvar dados: " << e.what() << "\n";
+                    }
+                    std::cout << "Saindo do FitControl. Bons treinos!\n";
+                    return;
+                default:
+                    std::cout << "Opcao invalida! Tente novamente.\n";
+                    break;
+            }
         }
+    } catch (const std::exception& e) {
+        std::cout << "\nEncerrando: " << e.what() << "\n";
     }
 }

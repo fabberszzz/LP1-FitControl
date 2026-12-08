@@ -18,8 +18,8 @@ public:
     GerenciadorTreino();
 
     // Catálogo de Exercícios
-    bool cadastrarExercicio(const Exercicio& ex);
-    bool buscarExercicio(const std::string& nome, Exercicio& encontrado) const;
+    void cadastrarExercicio(const Exercicio& ex);
+    Exercicio buscarExercicio(const std::string& nome) const;
     const std::set<Exercicio>& getCatalogo() const;
 
     // Rotina Semanal
